@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/repo-logo.svg" alt="chatgpt-free-proxy-api logo" width="100%">
+</p>
+
 # ChatGPT Free Reverse Proxy (Ubuntu X86_64 + Cloudflare Bypass)
 
 ![Project Overview](./img/overview.png)
