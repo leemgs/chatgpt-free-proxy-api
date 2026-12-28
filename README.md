@@ -54,13 +54,15 @@ sequenceDiagram
 cp .env.example .env
 ```
 
-`.env` 파일을 열고 본인의 ChatGPT 이메일과 비밀번호를 입력하세요.
-```env
-EMAIL=your-email@example.com
-PASSWORD=your-password
-PORT=8005
-HEADLESS=true
-```
+`.env` 파일을 열고 본인의 ChatGPT 이메일과 비밀번호를 입력하세요. 사용하는 환경 변수는 다음과 같습니다.
+
+| 변수 | 설명 |
+|---|---|
+| `EMAIL`, `PASSWORD` | 자동 로그인에 사용할 ChatGPT 계정 |
+| `HEADLESS` | `true`(기본값)이면 Headless 모드로 Chromium 실행 |
+| `PORT` | `python -m src.main`으로 직접 실행할 때의 포트(기본값 8005). Docker/`start.sh`는 항상 8005 포트를 사용합니다. |
+
+> `.env`는 `.gitignore`에 포함되어 있으므로 커밋되지 않습니다. `.env.example`의 `PORT=8000`은 Docker 실행 시에는 사용되지 않습니다.
 
 ### 2. 실행
 
@@ -71,6 +73,16 @@ Docker Compose를 사용하여 간편하게 서버를 빌드하고 실행합니�
 docker-compose up --build -d
 ```
 > **참고**: Playwright Chromium과 내부 종속성을 함께 설치하므로 최초 빌드 시 약간의 시간이 소요될 수 있습니다.
+
+컨테이너는 `start.sh`에서 Xvfb(`:99`)와 x11vnc(7900 포트)를 띄운 뒤 `uvicorn src.main:app --host 0.0.0.0 --port 8005`를 실행합니다.
+브라우저 프로필(세션·쿠키)은 `./data/browser`(컨테이너의 `/app/data`)에 저장됩니다.
+
+**Docker 없이 로컬 실행** (Python 3, Playwright 1.48):
+```bash
+pip install -r requirements.txt
+playwright install chromium
+uvicorn src.main:app --host 0.0.0.0 --port 8005   # 또는: python -m src.main  (PORT 환경 변수 사용)
+```
 
 ### 3. API 추론 테스트 (cURL)
 
@@ -100,6 +112,39 @@ curl -X POST http://localhost:8005/v1/chat/completions \
     "stream": true
   }'
 ```
+
+### 4. API 엔드포인트
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| `POST` | `/v1/chat/completions` | `model`, `messages`, `stream` 필드를 받음 (`src/models.py`) |
+| `GET` | `/health` | 상태 확인 (`{"status": "healthy", "version": "3.0"}`) |
+| `GET` | `/docs` | FastAPI Swagger UI |
+
+현재 구현의 제약:
+- `messages`의 **마지막 메시지 내용만** 프롬프트로 전달되며, 이전 대화 내용과 `role`은 사용되지 않습니다.
+- `model` 값은 요청 형식 호환용이며, 실제 응답은 웹 UI에서 선택된 모델로 생성됩니다.
+- 비스트리밍 응답은 `choices[0].message`만 포함하며 `id`, `usage` 등의 필드는 없습니다.
+- 브라우저 페이지 하나를 공유하므로 요청은 순차적으로 처리하는 것이 안전합니다.
+
+---
+
+## 📁 프로젝트 구조
+
+```
+src/main.py             # FastAPI 앱: /v1/chat/completions, /health, 시작 시 브라우저 초기화 + 30분 Keep-Alive
+src/browser_manager.py  # Playwright 영속 컨텍스트, 로그인, 메시지 전송 및 SSE 청크 생성
+src/models.py           # 요청 모델 (ChatCompletionRequest, ChatMessage)
+start.sh                # Xvfb + x11vnc + uvicorn 실행 스크립트 (컨테이너 진입점)
+Dockerfile, docker-compose.yml, requirements.txt, .env.example
+data/                   # 브라우저 프로필 및 디버그 스크린샷 저장 위치 (볼륨)
+img/                    # README 이미지
+```
+
+자동화된 테스트는 포함되어 있지 않습니다. 라이선스 파일은 저장소에 없습니다.
+
+> **주의**: 이 프로젝트는 ChatGPT 웹 UI를 자동화합니다. 사용 전 OpenAI 서비스 약관을 확인하세요.
+> VNC(7900 포트)는 비밀번호 없이(`-nopw`) 열리므로 외부에 노출되지 않도록 방화벽 등으로 제한하세요.
 
 ---
 
