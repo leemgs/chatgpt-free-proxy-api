@@ -4,6 +4,8 @@
 
 # ChatGPT Free Reverse Proxy (Ubuntu X86_64 + Cloudflare Bypass)
 
+> 📊 **Docs & visual dashboard:** [docs/README.md](docs/README.md) — request flow, components/ports, Cloudflare VNC workaround and repository dashboard charts generated from this repository's own files.
+
 ![Project Overview](./img/overview.png)
 
 무료 ChatGPT 웹을 Playwright로 자동화하여 OpenAI 호환 API로 제공하는 Proxy 서버입니다. (최신 `chatgpt.com` 도메인 및 UI 업데이트 대응 완료)
